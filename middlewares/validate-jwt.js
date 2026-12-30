@@ -8,7 +8,7 @@ const validateJWT = (req = request, res = response, next) => {
     if (!token) {
         return res.status(401).json({
             ok: false,
-            msg: 'No token provided in the request'
+            msg: 'Tenés que iniciar sesión'
         });
     }
 
@@ -21,11 +21,10 @@ const validateJWT = (req = request, res = response, next) => {
 
         next();
 
-    } catch (error) {
+    } catch {
         return res.status(401).json({
             ok: false,
-            msg: 'Invalid token',
-            error: error.message || 'Unexpected error'
+            msg: 'La sesión venció, volvé a ingresar'
         });
     }
 }

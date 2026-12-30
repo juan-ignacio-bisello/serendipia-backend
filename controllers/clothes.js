@@ -1,9 +1,10 @@
 // Controlador para manejar las operaciones relacionadas con la ropa
-// Este controlador se encarga de las operaciones CRUD para la ropaconst { response } = require("express");
+// Este controlador se encarga de las operaciones CRUD para la ropa
 
 const { response } = require('express');
 const Clothes = require('../models/ClothesModel');
-const { cloudinariUploadImage } = require('../helpers/cloudinariUploadImage');
+const { cloudinariUploadImages, cloudinariDeleteImages } = require('../helpers/cloudinariUploadImage');
+const { handleError } = require('../helpers/handleError');
 
 
 
@@ -15,11 +16,7 @@ const getClothes = async (req, res = response) => {
             clothes
         });
     } catch (error) {
-        res.status(500).json({
-            ok: false,
-            msg: 'Error al obtener la ropa',
-            error: error.message || 'Error inesperado'
-        });
+        handleError(res, error, 'Error al obtener la ropa');
     }
 }
 
@@ -27,10 +24,6 @@ const getClotheById = async (req, res) => {
   const { id } = req.params;
 
   try {
-    if (!id || id.length !== 24) {
-      return res.status(400).json({ msg: 'ID inválido' });
-    }
-
     const clothes = await Clothes.findById(id);
 
     if (!clothes) {
@@ -40,11 +33,7 @@ const getClotheById = async (req, res) => {
     res.status(200).json(clothes);
 
   } catch (error) {
-    res.status(500).json({
-      ok: false,
-      msg: 'Error al obtener la ropa',
-      error: error.message || 'Error inesperado'
-    });
+    handleError(res, error, 'Error al obtener la ropa');
   }
 };
 
@@ -56,77 +45,48 @@ const getClothesByCategory = async (req, res = response) => {
     
     const clothes = await Clothes.find({ category });
 
-    if (clothes.length === 0) {
-      return res.status(404).json({
-        ok: false,
-        msg: `No se encontraron productos en categoria: ${ category }`
-      });
-    }
     res.status(200).json({
       ok: true,
       clothes
     });
     
   } catch (error) {
-    res.status(500).json({
-      ok: false,
-      msg: 'Error al obtener la ropa',
-      error: error.message || 'Error inesperado'
-    });
+    handleError(res, error, 'Error al obtener la ropa');
   }
 }
 
 const createClothes = async (req, res = response) => {
-  
+
+  let images = [];
+
   try {
     const { name, description, price, stock, category, size } = req.body;
 
-    const images = [];
-    const files = req.files?.images;
-
-    if ( files ) {
-
-      const filesArray = Array.isArray( files ) ? files : [ files ];
-      
-      for ( const file of filesArray ) {
-        const imageData = await cloudinariUploadImage( file );
-        images.push( imageData );
-      }
-    }
-
-    if ( images.length === 0 ) {
+    if ( req.images.length === 0 ) {
       return res.status(400).json({
         ok: false,
         msg: 'Debe subir al menos una imagen'
       });
     }
 
+    const newClothes = new Clothes({ name, description, price, stock, category, size });
 
-    const newClothes = new Clothes({
-      name,
-      description,
-      price,
-      stock,
-      category,
-      size,
-      images 
-    });
+    // Validar antes de subir, para no dejar imágenes huérfanas en Cloudinary
+    await newClothes.validate();
+
+    images = await cloudinariUploadImages( req.images );
+    newClothes.images = images;
 
     await newClothes.save();
 
-    res.status(201).json({
+    return res.status(201).json({
       ok: true,
       clothes: newClothes
     });
+
   } catch (error) {
-
-    console.log('Error en createClothes: ', error.message );
-
-    return res.status(500).json({
-      ok: false,
-      msg: 'Error al crear la ropa',
-      error: error.message || 'Error inesperado'
-    });
+    await cloudinariDeleteImages( images );
+    return handleError(res, error, 'Error al crear la ropa');
   }
 };
 
@@ -134,7 +94,9 @@ const createClothes = async (req, res = response) => {
 
 const updateClothes = async (req, res = response) => {
   const { id } = req.params;
-  const { name, description, price, stock, category, size } = req.body;
+  const { name, description, price, stock, category, size } = req.body || {};
+
+  let newImages = [];
 
   try {
     const clothes = await Clothes.findById(id);
@@ -153,27 +115,22 @@ const updateClothes = async (req, res = response) => {
     clothes.category = category || clothes.category;
     clothes.size = size || clothes.size;
 
-    // Actualizar imágenes si se suben nuevas
-    if (req.files && req.files.length > 0) {
-      // Borrar las anteriores en Cloudinary
-      for (const image of clothes.images) {
-        await cloudinary.uploader.destroy(image.public_id);
-      }
+    await clothes.validate();
 
-      // Subir nuevas
-      const newImages = [];
-      for (const file of req.files) {
-        const result = await cloudinary.uploader.upload(file.tempFilePath, {
-          folder: 'serendipia'
-        });
-        newImages.push({ url: result.secure_url, public_id: result.public_id });
-        fs.unlinkSync(file.tempFilePath);
-      }
+    // Si se suben imágenes nuevas reemplazan a las anteriores
+    const oldImages = clothes.images.map( ({ url, public_id }) => ({ url, public_id }) );
 
+    if ( req.images.length > 0 ) {
+      newImages = await cloudinariUploadImages( req.images );
       clothes.images = newImages;
     }
 
     await clothes.save();
+
+    // Las anteriores se borran recién cuando el producto ya quedó guardado
+    if ( newImages.length > 0 ) {
+      await cloudinariDeleteImages( oldImages );
+    }
 
     return res.status(200).json({
       ok: true,
@@ -181,11 +138,8 @@ const updateClothes = async (req, res = response) => {
     });
 
   } catch (error) {
-    return res.status(500).json({
-      ok: false,
-      msg: 'Error al actualizar la prenda',
-      error: error.message
-    });
+    await cloudinariDeleteImages( newImages );
+    return handleError(res, error, 'Error al actualizar la prenda');
   }
 };
 
@@ -203,17 +157,16 @@ const deleteClothes = async (req, res = response) => {
                 msg: 'Ropa no encontrada'
             });
         }
+
+        await cloudinariDeleteImages( clothes.images );
+
         res.status(200).json({
             ok: true,
             msg: 'Ropa eliminada correctamente'
         });
 
     } catch (error) {
-        res.status(500).json({
-            ok: false,
-            msg: 'Error al eliminar la ropa',
-            error: error.message || 'Error inesperado'
-        });
+        handleError(res, error, 'Error al eliminar la ropa');
     }
 }
 

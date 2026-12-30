@@ -20,9 +20,9 @@ router.get('/', (req, res) => {
 
 router.post('/',
     [
-        check('email', 'Valid email is required').not().isEmpty(),
-        check('email', 'Invalid email format').isEmail(),
-        check('password', 'Password is required').not().isEmpty(),
+        check('email', 'El correo es obligatorio').not().isEmpty(),
+        check('email', 'El correo no es válido').isEmail(),
+        check('password', 'La contraseña es obligatoria').not().isEmpty(),
         validationfields
     ], 
     loginUser 
@@ -31,18 +31,18 @@ router.post('/',
 router.post(
     '/new', 
     [
-        check('name', 'Name is required').not().isEmpty(),
+        check('name', 'El nombre es obligatorio').not().isEmpty(),
 
-        check('email', 'Invalid email format').isEmail(),
-        check('email', 'Valid email is required').not().isEmpty(),
+        check('email', 'El correo no es válido').isEmail(),
+        check('email', 'El correo es obligatorio').not().isEmpty(),
 
-        check('password', 'Password is required').not().isEmpty(),
+        check('password', 'La contraseña es obligatoria').not().isEmpty(),
         check('password')
-            .isLength({ min: 8 }).withMessage('Password must be at least 8 characters long')
-            .matches(/[A-Z]/).withMessage('Password must contain at least one uppercase letter')
-            .matches(/[a-z]/).withMessage('Password must contain at least one lowercase letter')
-            .matches(/[0-9]/).withMessage('Password must contain at least one number')
-            .matches(/[\W_]/).withMessage('Password must contain at least one special character'),
+            .isLength({ min: 8 }).withMessage('La contraseña debe tener al menos 8 caracteres')
+            .matches(/[A-Z]/).withMessage('La contraseña debe tener al menos una mayúscula')
+            .matches(/[a-z]/).withMessage('La contraseña debe tener al menos una minúscula')
+            .matches(/[0-9]/).withMessage('La contraseña debe tener al menos un número')
+            .matches(/[\W_]/).withMessage('La contraseña debe tener al menos un carácter especial'),
             
         validationfields
     ],

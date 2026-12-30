@@ -7,8 +7,7 @@ const dbConnection = async() => {
         console.log('DB Online');
 
     } catch (error) {
-        console.error(error);
-        throw new Error('Error connecting to the database');
+        throw new Error(`No se pudo conectar a la base de datos: ${ error.message }`);
     }
 }
 

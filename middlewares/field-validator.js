@@ -10,6 +10,7 @@ const validationfields = (req, res = response, next) => {
     if ( !errors.isEmpty() ) {
         return res.status(400).json({
             ok: false,
+            msg: errors.array()[0].msg,
             errors: errors.mapped(),
         });
     }

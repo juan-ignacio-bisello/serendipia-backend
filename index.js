@@ -1,7 +1,6 @@
 const express = require('express');
 require('dotenv').config(); 
 const cors = require('cors');
-const fileUpload = require('express-fileupload');
 const path = require('path');
 const Clothes = require('./models/ClothesModel');
 
@@ -13,53 +12,46 @@ const { dbConnection } = require('./DB/config');
 const app = express();
 
 
-// Conectar a la base de datos
-dbConnection();
-
 // CORS
 app.use(cors());
 
-// Servir archivos estáticos del frontend
+// Lectura del body
 app.use( express.json() );
 app.use( express.urlencoded({ extended: true }) );
 
-// middleware global
-app.use(fileUpload({
-  useTempFiles: true,
-  tempFileDir: '/tmp/',
-  createParentPath: true,
-}));
-
 // Frontend estatico
-app.use(express.static( 'public' ) );
+app.use(express.static( path.join(__dirname, 'public') ) );
 
 // Resto de rutas (API)
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/clothes', require('./routes/clothes'));
+app.use('/api', (req, res) => {
+  res.status(404).json({ ok: false, msg: 'Ruta no encontrada' });
+});
 
 // SITEMAP DINÁMICO
+const siteUrl = ( process.env.SITE_URL || 'https://serendipia.onrender.com' ).replace(/\/+$/, '');
+
 app.get('/sitemap.xml', async (req, res) => {
   try {
-    res.header('Content-Type', 'application/xml');
-
     const products = await Clothes.find().select('_id updatedAt category');
 
     const categories = ['remeras', 'pantalones', 'buzos', 'camperas'];
 
     const categoryUrls = categories.map(cat => `
       <url>
-        <loc>https://serendipia.onrender.com/categoria/${cat}</loc>
+        <loc>${siteUrl}/categoria/${cat}</loc>
         <changefreq>weekly</changefreq>
         <priority>0.8</priority>
       </url>
     `).join('');
 
     const productUrls = products.map(prod => {
-      const lastmod = prod.updatedAt.toISOString();
+      const lastmod = prod.updatedAt ? `<lastmod>${prod.updatedAt.toISOString()}</lastmod>` : '';
       return `
         <url>
-          <loc>https://serendipia.onrender.com/producto/${prod._id}</loc>
-          <lastmod>${lastmod}</lastmod>
+          <loc>${siteUrl}/producto/${prod._id}</loc>
+          ${lastmod}
           <changefreq>weekly</changefreq>
           <priority>0.7</priority>
         </url>
@@ -70,16 +62,10 @@ app.get('/sitemap.xml', async (req, res) => {
       <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 
         <url>
-          <loc>https://serendipia.onrender.com/</loc>
+          <loc>${siteUrl}/</loc>
           <lastmod>${new Date().toISOString()}</lastmod>
           <changefreq>daily</changefreq>
           <priority>1.0</priority>
-        </url>
-
-        <url>
-          <loc>https://serendipia.onrender.com/productos</loc>
-          <changefreq>daily</changefreq>
-          <priority>0.9</priority>
         </url>
 
         ${categoryUrls}
@@ -88,7 +74,7 @@ app.get('/sitemap.xml', async (req, res) => {
       </urlset>
     `;
 
-    res.send(xml);
+    res.type('application/xml').send(xml);
 
   } catch (error) {
     console.error("Error al generar sitemap:", error);
@@ -100,12 +86,37 @@ app.get('/sitemap.xml', async (req, res) => {
 
 // Fallback a React (SPA)
 app.get('/*splat', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+  res.sendFile(path.join(__dirname, 'public', 'index.html'), (error) => {
+    if ( error && !res.headersSent ) {
+      res.status(404).json({ ok: false, msg: 'Ruta no encontrada' });
+    }
+  });
+});
+
+// Errores no controlados (por ejemplo, un JSON mal formado)
+app.use((error, req, res, next) => {
+  if ( res.headersSent ) return next(error);
+
+  const status = error.status || 500;
+  if ( status >= 500 ) console.error(error);
+
+  res.status(status).json({
+    ok: false,
+    msg: status >= 500 ? 'Error interno del servidor' : 'La petición no es válida'
+  });
 });
 
 
-// Escuchar peticiones
+// Escuchar peticiones una vez conectada la base de datos
 const port = process.env.PORT || 4000;
-app.listen(port, () => {
-  console.log(`Servidor backend escuchando en http://localhost:${port}`);
-});
+
+dbConnection()
+  .then(() => {
+    app.listen(port, () => {
+      console.log(`Servidor backend escuchando en http://localhost:${port}`);
+    });
+  })
+  .catch((error) => {
+    console.error(error.message);
+    process.exit(1);
+  });

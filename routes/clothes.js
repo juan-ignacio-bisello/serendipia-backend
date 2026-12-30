@@ -7,6 +7,7 @@ const { getClothes, createClothes, updateClothes, deleteClothes, getClothesByCat
 const { validationfields } = require('../middlewares/field-validator');
 const { validateJWT } = require('../middlewares/validate-jwt');
 const { validateAdminRole } = require('../middlewares/validate-admin-role');
+const { uploadImages } = require('../middlewares/upload-images');
 
 const router = Router();
 
@@ -15,7 +16,7 @@ router.get('/', getClothes);
 router.get(
     '/category/:category',
     [
-        check('category', 'Category is required').not().isEmpty(),
+        check('category', 'La categoría es obligatoria').not().isEmpty(),
         validationfields
     ],
     getClothesByCategory
@@ -24,7 +25,7 @@ router.get(
 router.get(
     '/:id', 
     [
-        check('id', 'Invalid ID format').isMongoId(),
+        check('id', 'El ID no es válido').isMongoId(),
         validationfields
     ],
     getClotheById
@@ -34,14 +35,15 @@ router.post(
     '/',
     validateJWT,
     validateAdminRole,
+    uploadImages,
     [
         
-        check('name', 'Name is required').not().isEmpty(),
-        check('description', 'Description is required').not().isEmpty(),
-        check('price', 'Price must be a number').isNumeric(),
-        check('stock', 'Stock must be a number').isNumeric(),
-        check('category', 'Category is required').not().isEmpty(),
-        check('size', 'Size is required').not().isEmpty(),
+        check('name', 'El nombre es obligatorio').not().isEmpty(),
+        check('description', 'La descripción es obligatoria').not().isEmpty(),
+        check('price', 'El precio debe ser un número').isNumeric(),
+        check('stock', 'El stock debe ser un número').isNumeric(),
+        check('category', 'La categoría es obligatoria').not().isEmpty(),
+        check('size', 'El talle es obligatorio').not().isEmpty(),
         validationfields
     ],
     createClothes
@@ -51,8 +53,11 @@ router.put(
     '/:id',
     validateJWT,
     validateAdminRole,
+    uploadImages,
     [
-        check('id', 'Invalid ID format').isMongoId(),
+        check('id', 'El ID no es válido').isMongoId(),
+        check('price', 'El precio debe ser un número').optional().isNumeric(),
+        check('stock', 'El stock debe ser un número').optional().isNumeric(),
         validationfields
     ],
     updateClothes
@@ -64,7 +69,7 @@ router.delete(
     validateAdminRole,
     [
         
-        check('id', 'Invalid ID format').isMongoId(),
+        check('id', 'El ID no es válido').isMongoId(),
         validationfields
     ],
     deleteClothes

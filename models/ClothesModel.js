@@ -6,29 +6,29 @@ const { Schema, model } = require('mongoose');
 const ClothesSchema = Schema({
     name: {
         type: String,
-        required: [true, 'Name is required'],
+        required: [true, 'El nombre es obligatorio'],
         trim: true
     },
     description: {
         type: String,
-        required: [true, 'Description is required'],
+        required: [true, 'La descripción es obligatoria'],
         trim: true
     },
     price: {
         type: Number,
-        required: [true, 'Price is required'],
-        min: [0, 'Price must be a positive number']
+        required: [true, 'El precio es obligatorio'],
+        min: [0, 'El precio no puede ser negativo']
     },
     category: {
         type: String,
-        required: [true, 'Category is required'],
-        enum: ['Remeras', 'Pantalones', 'Buzos', 'Camperas'], // categorías predefinidas
+        required: [true, 'La categoría es obligatoria'],
+        enum: { values: ['Remeras', 'Pantalones', 'Buzos', 'Camperas'], message: 'La categoría no es válida' }, // categorías predefinidas
         trim: true
     },
     size: {
         type: String,
-        required: [true, 'Size is required'],
-        enum: ['XS', 'S', 'M', 'L', 'XL', 'XXL'], // tamaños predefinidos
+        required: [true, 'El talle es obligatorio'],
+        enum: { values: ['XS', 'S', 'M', 'L', 'XL', 'XXL'], message: 'El talle no es válido' }, // tamaños predefinidos
         trim: true
     },
     images: [{
@@ -37,8 +37,8 @@ const ClothesSchema = Schema({
     }],
     stock: {
         type: Number,
-        required: [true, 'Stock is required'],
-        min: [0, 'Stock must be a non-negative number']
+        required: [true, 'El stock es obligatorio'],
+        min: [0, 'El stock no puede ser negativo']
     },
 },
     

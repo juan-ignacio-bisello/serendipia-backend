@@ -9,7 +9,7 @@
 const validateAdminRole = (req, res, next) => {
     
   if (!req.role || req.role !== 'authenticated-ADMIN') {
-    return res.status(403).json({ msg: 'Unauthorized. Admin role required.' });
+    return res.status(403).json({ ok: false, msg: 'No tenés permisos de administrador' });
   }
 
   next();
